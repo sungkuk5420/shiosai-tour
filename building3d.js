@@ -476,7 +476,7 @@ export function mountBuilding3d(host, opts) {
     if (m !== mode) { mode = m; onLabels?.(m); }
     const rectOf = (x, y, w, h) => [x - w / 2, y - h / 2, x + w / 2, y + h / 2];
     const near = (a, b, m) => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m;
-    const hits = (a) => boxes.some((b) => near(a, b, 3));
+    const hits = (a, m = 3) => boxes.some((b) => near(a, b, m));
     const inside = (u, L, x, y, w, h, low = 0.05, high = 0.3) => [[0, low], [u.kind === 'vacant' ? WALL_LOW : WALL, high]].every(([z, slack]) => [-1, 0, 1].every((i) => [-1, 1].every((j) => { const p = toPlan(x + (i * w) / 2, y + (j * h) / 2, L.lift + z); return u.rects.some((r) => within(grow(r, slack), ...p)); })));
     const measure = (t) => [t.el.offsetWidth, t.el.offsetHeight];
     for (const t of tags) if (t.level) { place(t); const [w, h] = measure(t); if (shownFloor(t)) boxes.push(rectOf(t.x, t.y, w, h)); }
@@ -517,7 +517,7 @@ export function mountBuilding3d(host, opts) {
         const cut = Math.min(1, w / 2 / Math.max(Math.abs(nx - x), 0.01), h / 2 / Math.max(Math.abs(ny - y), 0.01));
         const line = Array.from({ length: 8 }, (_, i) => [x + ((nx - x) * (1 - cut) * (i + 1)) / 8, y + ((ny - y) * (1 - cut) * (i + 1)) / 8]);
         let own = 0, other = 0, away = 0;
-        for (const i of [-0.5, -0.33, -0.17, 0, 0.17, 0.33, 0.5]) for (const j of [-0.42, 0, 0.42]) {
+        for (const i of [-0.56, -0.37, -0.18, 0, 0.18, 0.37, 0.56]) for (const j of [-0.48, 0, 0.48]) {
           const v = coverAt(nx + i * w, ny + j * h);
           if (v === u) own++; else if (v?.id) other++; else if (v && v.floor !== u.floor) away++;
         }
@@ -558,12 +558,12 @@ export function mountBuilding3d(host, opts) {
     });
     for (const t of late) if (!t.unit.pick) {
       const u = t.unit, L = levels.find((l) => l.floor === u.floor), r = u.rects[0], [w, h] = measure(t);
-      const spot = [[0.5, 0.5], [0.5, 0.3], [0.35, 0.4], [0.65, 0.4], [0.3, 0.6], [0.7, 0.65], [0.5, 0.8]].find(([fx, fz]) => {
+      const spot = [[0.5, 0.5], [0.5, 0.3], [0.35, 0.4], [0.65, 0.4], [0.3, 0.6], [0.7, 0.65], [0.5, 0.8], [0.25, 0.35], [0.2, 0.5], [0.8, 0.45]].find(([fx, fz]) => {
         t.at = [r[0] + (r[2] - r[0]) * fx, t.at[1], r[1] + (r[3] - r[1]) * fz];
         place(t);
         const raise = u.kind === 'staff' ? WALL : 0.1;
-        const fits = [-1, 1].every((i) => [-1, 1].every((j) => { const p = toPlan(t.x + (i * w) / 2, t.y + (j * h) / 2, L.lift + raise); return within(grow(r, 0.4), ...p); }));
-        return fits && !hits(rectOf(t.x, t.y, w, h));
+        const fits = [-1, 1].every((i) => [-1, 1].every((j) => { const p = toPlan(t.x + (i * w) / 2, t.y + (j * h) / 2, L.lift + raise); const v = coverAt(t.x + (i * w) / 2, t.y + j * h * 0.35); return within(grow(r, 0.4), ...p) && (!v?.id || v === u); })); // 앞 칸의 벽 위에 얹히지 않게
+        return fits && !hits(rectOf(t.x, t.y, w, h), 8); // 점포 이름과 한 줄로 이어져 읽히지 않게
       });
       t.off = !spot;
       if (spot) boxes.push(rectOf(t.x, t.y, w, h));
